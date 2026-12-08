@@ -28,6 +28,13 @@ CREATE TABLE IF NOT EXISTS rooms (
 CREATE TABLE IF NOT EXISTS rank (
   user_id TEXT PRIMARY KEY, name TEXT, pts INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS bans (
+  user_id TEXT PRIMARY KEY, reason TEXT, created_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, room_id INTEGER, reporter_id TEXT,
+  reported_id TEXT, reported_name TEXT, text TEXT, created_at INTEGER
+);
 `);
 
 // Preços em centavos de real. Só o servidor decide preço e quantidade.
@@ -134,15 +141,35 @@ function requireLogin(req, res, next) {
   next();
 }
 
+// ---------- Moderação ----------
+const ADMINS = (process.env.ADMIN_EMAILS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+const BAD = (process.env.BAD_WORDS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+const isAdmin = (u) => !!u && !!u.email && ADMINS.includes(u.email.toLowerCase());
+const isBanned = (id) => !!db.prepare("SELECT 1 FROM bans WHERE user_id = ?").get(id);
+function clean(t) {
+  let o = t;
+  BAD.forEach((w) => { o = o.replace(new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "***"); });
+  return o;
+}
+function requireActive(req, res, next) {
+  if (!req.user) return res.status(401).json({ error: "faça login" });
+  if (isBanned(req.user.id)) return res.status(403).json({ error: "Sua conta foi suspensa." });
+  next();
+}
+function requireAdmin(req, res, next) {
+  if (!isAdmin(req.user)) return res.status(403).json({ error: "acesso negado" });
+  next();
+}
+
 app.get("/me", requireLogin, (req, res) =>
-  res.json({ id: req.user.id, name: req.user.name, coins: req.user.coins })
+  res.json({ id: req.user.id, name: req.user.name, coins: req.user.coins, admin: isAdmin(req.user), banned: isBanned(req.user.id) })
 );
 
 app.get("/packs", (req, res) =>
   res.json(Object.entries(PACKS).map(([id, p]) => ({ id, ...p })))
 );
 
-app.post("/checkout", requireLogin, async (req, res) => {
+app.post("/checkout", requireActive, async (req, res) => {
   const pack = PACKS[req.body.pack];
   if (!pack) return res.status(400).json({ error: "pacote inválido" });
   try {
@@ -187,7 +214,9 @@ app.post("/spend", requireLogin, (req, res) => {
 const ROOM_CATS = ["Conversa", "Música", "Games", "Culinária", "Esportes", "Aprender"];
 const GIFTS = { "🌹": 5, "❤️": 10, "🎁": 20, "👑": 50 };
 const SIX_HOURS = 6 * 3600 * 1000;
-const history = new Map(); // roomId -> últimas 40 mensagens
+const history = new Map(); // roomId -> últimas 40 mensagens (com uid, só no servidor)
+const muted = new Map(); // roomId -> Set de uids silenciados pelo anfitrião
+let nextMid = 1;
 
 const server = http.createServer(app);
 const wss = new WebSocketServer({ noServer: true });
@@ -208,7 +237,7 @@ app.get("/rooms", (req, res) => {
   );
 });
 
-app.post("/rooms", requireLogin, (req, res) => {
+app.post("/rooms", requireActive, (req, res) => {
   const name = String(req.body.name || "").trim().slice(0, 30);
   if (!name) return res.status(400).json({ error: "Dê um nome à sala." });
   const cat = ROOM_CATS.includes(req.body.cat) ? req.body.cat : "Conversa";
@@ -233,6 +262,21 @@ app.get("/rank", (req, res) =>
   res.json(db.prepare("SELECT name, pts FROM rank ORDER BY pts DESC LIMIT 10").all())
 );
 
+app.get("/admin/reports", requireAdmin, (req, res) =>
+  res.json(db.prepare("SELECT id, room_id, reported_id, reported_name, text, created_at FROM reports ORDER BY id DESC LIMIT 50").all())
+);
+app.post("/admin/ban", requireAdmin, (req, res) => {
+  const id = String(req.body.userId || "");
+  if (!id) return res.status(400).json({ error: "usuário inválido" });
+  db.prepare("INSERT OR REPLACE INTO bans (user_id, reason, created_at) VALUES (?,?,?)").run(id, String(req.body.reason || "").slice(0, 200), Date.now());
+  wss.clients.forEach((c) => c.user && c.user.id === id && c.close());
+  res.json({ ok: true });
+});
+app.post("/admin/unban", requireAdmin, (req, res) => {
+  db.prepare("DELETE FROM bans WHERE user_id = ?").run(String(req.body.userId || ""));
+  res.json({ ok: true });
+});
+
 // Só aceita WebSocket vindo do próprio site e já com a sessão de login.
 server.on("upgrade", (req, socket, head) => {
   if (!req.url.startsWith("/ws") || req.headers.origin !== process.env.BASE_URL) {
@@ -253,7 +297,8 @@ server.on("upgrade", (req, socket, head) => {
 });
 
 function broadcast(roomId, msg) {
-  const data = JSON.stringify(msg);
+  const { uid, ...pub } = msg; // uid nunca sai do servidor
+  const data = JSON.stringify(pub);
   wss.clients.forEach((c) => c.roomId === roomId && c.readyState === 1 && c.send(data));
 }
 function remember(roomId, msg) {
@@ -269,20 +314,23 @@ wss.on("connection", (ws, req) => {
   if (!room) return ws.close();
   ws.roomId = roomId;
   let last = 0;
-  ws.send(JSON.stringify({ type: "history", messages: history.get(roomId) || [] }));
+  ws.send(JSON.stringify({ type: "history", messages: (history.get(roomId) || []).map(({ uid, ...p }) => p) }));
   broadcast(roomId, { type: "viewers", n: online(roomId) });
 
   ws.on("message", (raw) => {
     let m;
     try { m = JSON.parse(raw); } catch (e) { return; }
     if (!ws.user) return ws.send(JSON.stringify({ type: "error", text: "Entre para participar." }));
+    if (isBanned(ws.user.id)) return ws.send(JSON.stringify({ type: "error", text: "Sua conta foi suspensa." }));
     if (Date.now() - last < 800) return;
     last = Date.now();
 
     if (m.type === "chat") {
       const text = String(m.text || "").trim().slice(0, 140);
       if (!text) return;
-      const msg = { type: "chat", user: ws.user.name, text, ts: Date.now() };
+      if ((muted.get(roomId) || new Set()).has(ws.user.id))
+        return ws.send(JSON.stringify({ type: "error", text: "O anfitrião silenciou você nesta sala." }));
+      const msg = { type: "chat", id: nextMid++, uid: ws.user.id, user: ws.user.name, text: clean(text), ts: Date.now() };
       remember(roomId, msg);
       broadcast(roomId, msg);
     } else if (m.type === "gift") {
@@ -298,9 +346,23 @@ wss.on("connection", (ws, req) => {
       ).run(ws.user.id, ws.user.name, price);
       const coins = db.prepare("SELECT coins FROM users WHERE id = ?").get(ws.user.id).coins;
       ws.send(JSON.stringify({ type: "coins", coins }));
-      const msg = { type: "gift", user: ws.user.name, emoji: m.emoji, text: "enviou " + m.emoji + " para " + room.host_name, ts: Date.now() };
+      const msg = { type: "gift", id: nextMid++, uid: ws.user.id, user: ws.user.name, emoji: m.emoji, text: "enviou " + m.emoji + " para " + room.host_name, ts: Date.now() };
       remember(roomId, msg);
       broadcast(roomId, msg);
+    } else if (m.type === "report") {
+      const target = (history.get(roomId) || []).find((x) => x.id === Number(m.id) && x.type === "chat");
+      if (!target || target.uid === ws.user.id) return;
+      db.prepare("INSERT INTO reports (room_id, reporter_id, reported_id, reported_name, text, created_at) VALUES (?,?,?,?,?,?)")
+        .run(roomId, ws.user.id, target.uid, target.user, target.text, Date.now());
+      ws.send(JSON.stringify({ type: "notice", text: "Denúncia enviada. Obrigado." }));
+    } else if (m.type === "mute") {
+      if (ws.user.id !== room.host_id) return;
+      const target = (history.get(roomId) || []).find((x) => x.id === Number(m.id) && x.type === "chat");
+      if (!target || target.uid === ws.user.id) return;
+      const set = muted.get(roomId) || new Set();
+      set.add(target.uid);
+      muted.set(roomId, set);
+      broadcast(roomId, { type: "notice", text: target.user + " foi silenciado(a) pelo anfitrião." });
     }
   });
   ws.on("close", () => broadcast(roomId, { type: "viewers", n: online(roomId) }));

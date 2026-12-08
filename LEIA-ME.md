@@ -34,29 +34,25 @@ Os pacotes e preços ficam no objeto `PACKS` no começo de `server.js` (valores 
 
 Use Render, Railway, Fly.io ou similar. Defina as variáveis do `.env` no painel, com `NODE_ENV=production` e `BASE_URL` com o endereço https do serviço. O banco SQLite precisa de **disco persistente** (aponte `DB_PATH` para ele); sem isso, os saldos somem a cada reinício. Para crescer, troque por Postgres. Atualize também os endereços no Google e na Stripe.
 
-## 5. Como o site chama o servidor
+## 5. O site já vem pronto
 
-Todas as chamadas precisam de `credentials: "include"` para enviar o cookie de login.
+A pasta `public/` tem o site completo, servido pelo próprio servidor (abra `BASE_URL` no navegador). Ele inclui:
 
-- `GET /auth/google` abre o login (redirecione o navegador para lá)
-- `GET /me` retorna `{ id, name, coins }`
-- `GET /packs` lista os pacotes
-- `POST /checkout` com `{ "pack": "p500" }` retorna `{ url }`; redirecione o navegador para essa url
-- `POST /spend` com `{ "amount": 10 }` gasta moedas (use para os presentes)
-- `POST /logout`
+- lista de salas ao vivo com filtro por categoria
+- abrir e encerrar a própria sala
+- chat em tempo real (WebSocket), com limite de uma mensagem a cada 0,8 s e 140 caracteres
+- presentes (🌹 5, ❤️ 10, 🎁 20, 👑 50 moedas) que aparecem para todos na sala
+- ranking dos 10 que mais enviaram presentes
+- compra de moedas e login com Google
 
-```js
-const r = await fetch(API + "/checkout", {
-  method: "POST",
-  credentials: "include",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ pack: "p500" }),
-});
-location.href = (await r.json()).url;
-```
+Como o site e o servidor ficam no mesmo endereço, `FRONTEND_URL` e `BASE_URL` devem ser iguais. Se quiser hospedar o site em outro lugar, ajuste o CORS e o cookie de sessão.
+
+Salas somem da lista 6 horas depois de abertas. As últimas 40 mensagens de cada sala ficam só na memória do servidor e se perdem ao reiniciá-lo.
 
 ## Importante
 
-- **O app publicado no Claude não consegue falar com este servidor.** Ele só aceita login pela conta Claude. Para usar login Google e moedas reais, o site do chat precisa ser hospedado fora, junto com este servidor. O que está publicado agora serve de protótipo da tela.
-- **Antes de vender de verdade:** é preciso ter CNPJ ou CPF para a Stripe, emitir nota fiscal, ter termos de uso e política de privacidade (LGPD), e definir como repassar dinheiro a criadores (isso não está incluído aqui).
+- **O app publicado no Claude não conversa com este servidor.** Ele só aceita login pela conta Claude. O que está lá serve de protótipo da tela.
+- **Não há vídeo ao vivo.** As salas funcionam por chat e presentes. Vídeo exige um serviço de transmissão (como LiveKit ou Agora), moderação e verificação de idade.
+- **Moderação (incluída, básica):** qualquer pessoa pode denunciar uma mensagem; o anfitrião pode silenciar alguém na própria sala; quem estiver em `ADMIN_EMAILS` vê o botão "Denúncias" e pode banir a conta; `BAD_WORDS` esconde palavras no chat. Isso não substitui uma equipe de moderação, e os termos de uso precisam dizer o que é proibido. A confirmação de 18 anos é só uma declaração, não uma verificação de idade.
+- **Antes de vender de verdade:** é preciso ter CPF ou CNPJ para a Stripe, emitir nota fiscal, ter termos de uso e política de privacidade (LGPD), e definir como repassar dinheiro a criadores (isso não está incluído aqui).
 - **Segurança:** nunca coloque o `.env` no GitHub. Mantenha o webhook com a verificação de assinatura que já está no código.

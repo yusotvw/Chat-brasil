@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Brasil Chat Online</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;700;800&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --folha:#0e5a3a; --sol:#ffd23f; --noite:#0c2233; --fundo:#f2f5ee; --papel:#ffffff;
+  --tinta:#15221b; --suave:#5d6b62; --linha:#d8e0d3; --erro:#b42318;
+  --titulo:"Bricolage Grotesque","Trebuchet MS",system-ui,sans-serif;
+  --texto:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{--fundo:#0a1510;--papel:#12211a;--tinta:#eef3ec;--suave:#98a89d;--linha:#223429}
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--fundo);color:var(--tinta);font-family:var(--texto);font-size:16px;line-height:1.45;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--sol);outline-offset:2px}
+a{color:inherit}
+
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 20px;background:var(--folha);color:#fff;
+  border-bottom:5px solid var(--sol)}
+.marca{font-family:var(--titulo);font-size:24px;letter-spacing:-.02em;margin-right:auto;line-height:1}
+.marca b{font-weight:800}.marca span{font-weight:400;opacity:.85}
+.btn{border:0;border-radius:8px;padding:9px 14px;font-weight:600;background:var(--papel);color:var(--tinta)}
+.btn.sol{background:var(--sol);color:#1b1b00}
+.btn.fantasma{background:transparent;color:inherit;border:1px solid currentColor}
+header .btn.fantasma{color:#fff}
+.moedas{background:var(--sol);color:#1b1b00;font-weight:800;border-radius:99px;padding:6px 12px}
+
+main{max-width:1000px;margin:0 auto;padding:20px}
+h1,h2{font-family:var(--titulo);letter-spacing:-.02em;margin:0}
+.topo{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.topo h1{font-size:34px;font-weight:800;margin-right:auto}
+.filtros{display:flex;gap:18px;overflow-x:auto;border-bottom:1px solid var(--linha);margin-bottom:6px}
+.filtros button{background:none;border:0;border-bottom:3px solid transparent;padding:8px 0;color:var(--suave);font-weight:600;white-space:nowrap}
+.filtros button[aria-pressed="true"]{color:var(--tinta);border-bottom-color:var(--folha)}
+
+.sala{display:grid;grid-template-columns:56px 1fr auto;gap:14px;align-items:center;width:100%;text-align:left;
+  background:none;border:0;border-bottom:1px solid var(--linha);padding:14px 4px;color:inherit}
+.sala:hover{background:color-mix(in srgb,var(--sol) 14%,transparent)}
+.av{width:56px;height:56px;border-radius:50%;background:var(--noite);display:grid;place-items:center;font-size:28px}
+.sala b{display:block;font-family:var(--titulo);font-size:18px}
+.sala small{color:var(--suave)}
+.meta{text-align:right;font-size:14px;color:var(--suave)}
+.meta strong{display:block;color:var(--tinta)}
+.vazio{padding:40px 4px;color:var(--suave);font-size:18px}
+
+#sala{display:none}
+.sala-grid{display:grid;grid-template-columns:1fr 360px;gap:18px;margin-top:12px}
+.palco{background:var(--noite);color:#fff;border-radius:14px;min-height:340px;padding:22px;display:flex;flex-direction:column;
+  justify-content:space-between;position:relative;overflow:hidden}
+.palco .grande{font-size:96px;line-height:1}
+.palco h2{font-size:30px;font-weight:800}
+.palco p{margin:4px 0 0;opacity:.8}
+.ao-vivo{display:inline-flex;align-items:center;gap:7px;font-weight:600}
+.ao-vivo::before{content:"";width:10px;height:10px;border-radius:50%;background:#ff4d4d}
+.nota{font-size:13px;opacity:.7}
+.chat{display:flex;flex-direction:column;background:var(--papel);border:1px solid var(--linha);border-radius:14px;height:440px}
+.log{flex:1;overflow-y:auto;padding:12px;margin:0;list-style:none}
+.log li{margin-bottom:8px;overflow-wrap:anywhere}
+.log b{color:var(--folha)}
+@media (prefers-color-scheme:dark){.log b{color:var(--sol)}}
+.log .presente{background:var(--sol);color:#1b1b00;border-radius:8px;padding:6px 8px}
+.log .presente b{color:inherit}
+.mini{background:none;border:0;color:var(--suave);font-size:12px;margin-left:8px;text-decoration:underline;padding:0}
+.log .aviso{color:var(--suave);font-style:italic}
+.envio{display:flex;gap:8px;padding:10px;border-top:1px solid var(--linha)}
+input,select{font:inherit;color:var(--tinta);background:var(--fundo);border:1px solid var(--linha);border-radius:8px;padding:10px;width:100%}
+.envio input{flex:1}
+.acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.acoes .btn{border:1px solid var(--linha)}
+.acoes .btn.sol{border-color:var(--sol)}
+
+dialog{border:0;border-radius:14px;padding:22px;width:min(400px,92vw);background:var(--papel);color:var(--tinta)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog h2{font-size:22px;margin-bottom:12px}
+dialog form{display:grid;gap:10px}
+.lista{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.lista li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--linha)}
+.presentes,.pacotes{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.presentes button,.pacotes button{padding:14px;border-radius:10px;border:1px solid var(--linha);background:var(--fundo);color:var(--tinta);font-weight:600}
+.presentes button span{display:block;font-size:34px}
+.erro{color:var(--erro);min-height:1.2em;margin:0}
+
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--tinta);
+  color:var(--fundo);padding:10px 16px;border-radius:10px;display:none;z-index:50;max-width:90vw}
+.voa{position:fixed;bottom:25%;font-size:56px;pointer-events:none;z-index:40;animation:sobe 2.2s ease-out forwards}
+@keyframes sobe{to{transform:translateY(-280px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.voa{animation:none;opacity:.9}}
+@media (max-width:820px){.sala-grid{grid-template-columns:1fr}.palco{min-height:220px}.palco .grande{font-size:64px}.chat{height:360px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="marca"><b>Brasil</b> <span>Chat Online</span></div>
+  <span class="moedas" id="moedas" hidden></span>
+  <button class="btn fantasma" id="bRank">Ranking</button>
+  <button class="btn fantasma" id="bAdmin" hidden>Denúncias</button>
+  <button class="btn sol" id="bComprar">Comprar moedas</button>
+  <button class="btn" id="bEntrar">Entrar</button>
+</header>
+
+<main>
+  <section id="home">
+    <div class="topo">
+      <h1>Salas ao vivo agora</h1>
+      <button class="btn sol" id="bNova">Abrir minha sala</button>
+    </div>
+    <div class="filtros" id="filtros"></div>
+    <div id="lista"></div>
+  </section>
+
+  <section id="sala">
+    <button class="btn" id="bVoltar">Voltar às salas</button>
+    <div class="sala-grid">
+      <div>
+        <div class="palco">
+          <div class="ao-vivo"><span id="nEspec">0</span>&nbsp;assistindo</div>
+          <div><div class="grande" id="sEmoji"></div><h2 id="sNome"></h2><p id="sInfo"></p></div>
+          <div class="nota">Esta sala funciona por chat e presentes.</div>
+        </div>
+        <div class="acoes">
+          <button class="btn sol" id="bPresente">Enviar presente</button>
+          <button class="btn" id="bEncerrar" hidden>Encerrar sala</button>
+        </div>
+      </div>
+      <div class="chat">
+        <ul class="log" id="log" aria-live="polite"></ul>
+        <form class="envio" id="envio">
+          <input id="texto" maxlength="140" placeholder="Escreva uma mensagem" autocomplete="off" aria-label="Mensagem">
+          <button class="btn sol" type="submit">Enviar</button>
+        </form>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="dEntrar"><h2>Entrar no Brasil Chat Online</h2>
+  <p>Use sua conta Google para conversar, enviar presentes e abrir salas. Ao entrar, você confirma que tem 18 anos ou mais e aceita respeitar as outras pessoas.</p>
+  <a class="btn sol" style="display:block;text-align:center;text-decoration:none" href="/auth/google">Entrar com Google</a>
+  <p style="text-align:center"><button class="btn fantasma" data-fechar style="color:var(--suave)">Agora não</button></p>
+</dialog>
+
+<dialog id="dAdmin"><h2>Denúncias recentes</h2><ul class="lista" id="adminLista"></ul>
+  <p><button class="btn" data-fechar>Fechar</button></p></dialog>
+
+<dialog id="dRank"><h2>Quem mais enviou presentes</h2><ol class="lista" id="rank"></ol>
+  <p><button class="btn" data-fechar>Fechar</button></p></dialog>
+
+<dialog id="dComprar"><h2>Comprar moedas</h2><div class="pacotes" id="pacotes"></div>
+  <p class="erro" id="erroCompra"></p><p><button class="btn" data-fechar>Fechar</button></p></dialog>
+
+<dialog id="dPresente"><h2>Enviar presente</h2>
+  <div class="presentes" id="presentes"></div>
+  <p><button class="btn" data-fechar>Fechar</button></p></dialog>
+
+<dialog id="dNova"><h2>Abrir minha sala</h2>
+  <form id="fNova">
+    <input id="nNome" placeholder="Nome da sala" maxlength="30" required aria-label="Nome da sala">
+    <select id="nCat" aria-label="Categoria"><option>Conversa</option><option>Música</option><option>Games</option><option>Culinária</option><option>Esportes</option><option>Aprender</option></select>
+    <select id="nEmoji" aria-label="Ícone"><option>💬</option><option>🎤</option><option>🎮</option><option>🍳</option><option>⚽</option><option>📚</option><option>🎧</option></select>
+    <input id="nDesc" placeholder="Descrição curta" maxlength="60" aria-label="Descrição">
+    <p class="erro" id="erroNova"></p>
+    <button class="btn sol" type="submit">Abrir sala</button>
+    <button class="btn" type="button" data-fechar>Cancelar</button>
+  </form></dialog>
+
+<div id="toast" role="status"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const CATS = ["Todas", "Conversa", "Música", "Games", "Culinária", "Esportes", "Aprender"];
+const PRESENTES = [["🌹", 5], ["❤️", 10], ["🎁", 20], ["👑", 50]];
+let me = null, rooms = [], cat = "Todas", cur = null, ws = null;
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { credentials: "include", headers: { "Content-Type": "application/json" }, ...opts });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "Algo deu errado. Tente de novo.");
+  return j;
+}
+function toast(t) {
+  const el = $("#toast"); el.textContent = t; el.style.display = "block";
+  clearTimeout(toast.t); toast.t = setTimeout(() => (el.style.display = "none"), 3500);
+}
+function abrir(id) { $(id).showModal(); }
+document.addEventListener("click", (e) => { if (e.target.matches("[data-fechar]")) e.target.closest("dialog").close(); });
+
+function pintarConta() {
+  $("#moedas").hidden = !me;
+  if (me) $("#moedas").textContent = "🪙 " + me.coins;
+  $("#bAdmin").hidden = !(me && me.admin);
+  $("#bEntrar").textContent = me ? me.name.split(" ")[0] : "Entrar";
+}
+async function carregarEu() {
+  try { me = await api("/me"); } catch (e) { me = null; }
+  pintarConta();
+  if (me && me.banned) toast("Sua conta foi suspensa. Você pode ler o chat, mas não participar.");
+}
+function exigeLogin() { if (me) return true; abrir("#dEntrar"); return false; }
+
+$("#bEntrar").onclick = async () => {
+  if (!me) return abrir("#dEntrar");
+  if (confirm("Sair da conta?")) { await api("/logout", { method: "POST" }); me = null; pintarConta(); sair(); }
+};
+
+/* ---------- lista de salas ---------- */
+function pintarFiltros() {
+  const box = $("#filtros"); box.textContent = "";
+  CATS.forEach((c) => {
+    const b = document.createElement("button");
+    b.textContent = c; b.setAttribute("aria-pressed", String(c === cat));
+    b.onclick = () => { cat = c; pintarFiltros(); pintarSalas(); };
+    box.appendChild(b);
+  });
+}
+function pintarSalas() {
+  const box = $("#lista"); box.textContent = "";
+  const vis = rooms.filter((r) => cat === "Todas" || r.cat === cat);
+  if (!vis.length) {
+    const p = document.createElement("p"); p.className = "vazio";
+    p.textContent = rooms.length ? "Nenhuma sala nessa categoria." : "Ninguém está ao vivo agora. Abra a primeira sala.";
+    box.appendChild(p); return;
+  }
+  vis.forEach((r) => {
+    const b = document.createElement("button"); b.className = "sala";
+    const av = document.createElement("span"); av.className = "av"; av.textContent = r.emoji;
+    const tx = document.createElement("span");
+    const n = document.createElement("b"); n.textContent = r.name;
+    const d = document.createElement("small"); d.textContent = r.desc || r.cat;
+    tx.append(n, d);
+    const m = document.createElement("span"); m.className = "meta";
+    const h = document.createElement("strong"); h.textContent = r.host;
+    m.append(h, document.createTextNode(r.viewers + " assistindo"));
+    b.append(av, tx, m);
+    b.onclick = () => entrar(r);
+    box.appendChild(b);
+  });
+}
+async function carregarSalas() {
+  try { rooms = await api("/rooms"); pintarSalas(); } catch (e) {}
+}
+
+/* ---------- sala ao vivo ---------- */
+function linha(m) {
+  const li = document.createElement("li");
+  if (m.type === "gift") li.className = "presente";
+  const b = document.createElement("b"); b.textContent = m.user + " ";
+  li.append(b, document.createTextNode(m.text));
+  if (m.type === "chat" && m.id && !(me && m.user === me.name)) {
+    const rep = document.createElement("button"); rep.className = "mini"; rep.textContent = "Denunciar";
+    rep.onclick = () => { if (exigeLogin() && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "report", id: m.id })); };
+    li.appendChild(rep);
+    if (me && cur && me.id === cur.hostId) {
+      const mu = document.createElement("button"); mu.className = "mini"; mu.textContent = "Silenciar";
+      mu.onclick = () => ws && ws.readyState === 1 && ws.send(JSON.stringify({ type: "mute", id: m.id }));
+      li.appendChild(mu);
+    }
+  }
+  $("#log").appendChild(li); $("#log").scrollTop = 1e9;
+}
+function aviso(t) {
+  const li = document.createElement("li"); li.className = "aviso"; li.textContent = t;
+  $("#log").appendChild(li); $("#log").scrollTop = 1e9;
+}
+function voar(emoji) {
+  const f = document.createElement("div"); f.className = "voa"; f.textContent = emoji;
+  f.style.left = 15 + Math.random() * 70 + "%"; document.body.appendChild(f);
+  setTimeout(() => f.remove(), 2300);
+}
+function entrar(r) {
+  cur = r; $("#home").style.display = "none"; $("#sala").style.display = "block";
+  $("#sEmoji").textContent = r.emoji; $("#sNome").textContent = r.name;
+  $("#sInfo").textContent = r.cat + ", com " + r.host; $("#nEspec").textContent = r.viewers;
+  $("#bEncerrar").hidden = !(me && me.id === r.hostId);
+  $("#log").textContent = ""; window.scrollTo(0, 0);
+  const url = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws?room=" + r.id;
+  ws = new WebSocket(url);
+  ws.onmessage = (ev) => {
+    const m = JSON.parse(ev.data);
+    if (m.type === "history") { aviso("Você entrou na sala. Seja respeitoso no chat."); m.messages.forEach(linha); }
+    else if (m.type === "chat") linha(m);
+    else if (m.type === "gift") { linha(m); if (Date.now() - m.ts < 8000) voar(m.emoji); }
+    else if (m.type === "viewers") $("#nEspec").textContent = m.n;
+    else if (m.type === "coins") { me.coins = m.coins; pintarConta(); }
+    else if (m.type === "error" || m.type === "notice") aviso(m.text);
+  };
+  ws.onclose = () => { if (cur === r) aviso("A conexão com a sala foi encerrada."); };
+}
+function sair() {
+  cur = null; if (ws) { const w = ws; ws = null; w.close(); }
+  $("#sala").style.display = "none"; $("#home").style.display = "block"; carregarSalas();
+}
+$("#bVoltar").onclick = sair;
+$("#envio").onsubmit = (e) => {
+  e.preventDefault();
+  if (!exigeLogin()) return;
+  const t = $("#texto").value.trim();
+  if (t && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "chat", text: t }));
+  $("#texto").value = "";
+};
+$("#bPresente").onclick = () => { if (exigeLogin()) abrir("#dPresente"); };
+$("#presentes").append(...PRESENTES.map(([e, p]) => {
+  const b = document.createElement("button");
+  const s = document.createElement("span"); s.textContent = e;
+  b.append(s, document.createTextNode(p + " moedas"));
+  b.onclick = () => {
+    $("#dPresente").close();
+    if (me && me.coins < p) { toast("Você não tem moedas suficientes. Compre mais."); return abrir("#dComprar"), carregarPacotes(); }
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "gift", emoji: e }));
+  };
+  return b;
+}));
+$("#bEncerrar").onclick = async () => {
+  if (!confirm("Encerrar esta sala para todos?")) return;
+  try { await api("/rooms/" + cur.id, { method: "DELETE" }); sair(); } catch (e) { toast(e.message); }
+};
+
+/* ---------- nova sala ---------- */
+$("#bNova").onclick = () => { if (exigeLogin()) { $("#erroNova").textContent = ""; abrir("#dNova"); } };
+$("#fNova").onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    const r = await api("/rooms", { method: "POST", body: JSON.stringify({
+      name: $("#nNome").value, cat: $("#nCat").value, emoji: $("#nEmoji").value, desc: $("#nDesc").value }) });
+    $("#dNova").close(); $("#fNova").reset(); await carregarSalas();
+    const sala = rooms.find((x) => x.id === r.id); if (sala) entrar(sala);
+  } catch (err) { $("#erroNova").textContent = err.message; }
+};
+
+/* ---------- ranking e compra ---------- */
+$("#bRank").onclick = async () => {
+  const ol = $("#rank"); ol.textContent = ""; abrir("#dRank");
+  try {
+    const itens = await api("/rank");
+    if (!itens.length) { ol.textContent = "Ninguém enviou presentes ainda."; return; }
+    itens.forEach((x, i) => {
+      const li = document.createElement("li");
+      const a = document.createElement("span"); a.textContent = (["🥇", "🥈", "🥉"][i] || i + 1 + "º") + " " + x.name;
+      const b = document.createElement("strong"); b.textContent = x.pts + " moedas";
+      li.append(a, b); ol.appendChild(li);
+    });
+  } catch (e) { ol.textContent = "Não foi possível carregar o ranking."; }
+};
+async function carregarPacotes() {
+  const box = $("#pacotes"); box.textContent = ""; $("#erroCompra").textContent = "";
+  try {
+    (await api("/packs")).forEach((p) => {
+      const b = document.createElement("button");
+      b.textContent = p.label + " por R$ " + (p.price / 100).toFixed(2).replace(".", ",");
+      b.onclick = async () => {
+        if (!exigeLogin()) return;
+        try { location.href = (await api("/checkout", { method: "POST", body: JSON.stringify({ pack: p.id }) })).url; }
+        catch (e) { $("#erroCompra").textContent = e.message; }
+      };
+      box.appendChild(b);
+    });
+  } catch (e) { $("#erroCompra").textContent = "Não foi possível carregar os pacotes."; }
+}
+$("#bComprar").onclick = () => { if (!exigeLogin()) return; abrir("#dComprar"); carregarPacotes(); };
+
+/* ---------- painel de denúncias (só administradores) ---------- */
+$("#bAdmin").onclick = async () => {
+  const ul = $("#adminLista"); ul.textContent = ""; abrir("#dAdmin");
+  try {
+    const rs = await api("/admin/reports");
+    if (!rs.length) { ul.textContent = "Nenhuma denúncia."; return; }
+    rs.forEach((r) => {
+      const li = document.createElement("li");
+      const t = document.createElement("span"); t.textContent = r.reported_name + ": " + r.text;
+      const b = document.createElement("button"); b.className = "btn"; b.textContent = "Banir";
+      b.onclick = async () => {
+        if (!confirm("Banir " + r.reported_name + "?")) return;
+        try { await api("/admin/ban", { method: "POST", body: JSON.stringify({ userId: r.reported_id }) }); b.textContent = "Banido"; b.disabled = true; }
+        catch (e) { toast(e.message); }
+      };
+      li.append(t, b); ul.appendChild(li);
+    });
+  } catch (e) { ul.textContent = "Não foi possível carregar as denúncias."; }
+};
+
+/* ---------- início ---------- */
+(async function () {
+  pintarFiltros(); await carregarEu(); await carregarSalas();
+  setInterval(() => { if (!cur) carregarSalas(); }, 10000);
+  const q = new URLSearchParams(location.search).get("compra");
+  if (q === "ok") {
+    toast("Pagamento recebido. Suas moedas chegam em instantes.");
+    let n = 0; const t = setInterval(async () => { await carregarEu(); if (++n >= 6) clearInterval(t); }, 3000);
+  } else if (q === "cancelada") toast("Compra cancelada. Nenhum valor foi cobrado.");
+  if (q) history.replaceState(null, "", location.pathname);
+})();
+</script>
+</body>
+</html>
